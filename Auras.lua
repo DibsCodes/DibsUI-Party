@@ -17,17 +17,49 @@ local FLOW_AXIS = { horizontal = 0, vertical = 1 }
 local FLOW_DIRECTION = { LEFT = -1, RIGHT = 1, UP = 1, DOWN = -1 }
 local DISPEL_PRESERVE_ASSET = 3
 
--- Your own buffs on the member. Debuffs you can dispel come first ("RAID" on harmful auras), then the
--- rest in Blizzard's unit frame order (boss and priority debuffs first).
-local BUFF_FILTER = "HELPFUL|PLAYER"
-local DISPELLABLE_FILTER = "HARMFUL|RAID"
-local OTHER_DEBUFF_FILTER = "HARMFUL|!RAID"
+-- Each kind has two groups: "yours" first, then "others". "RAID" means buffs you can cast (from spells
+-- you know, whoever cast them) and debuffs you can remove. The other debuffs keep Blizzard's unit frame
+-- order (boss and priority debuffs first). The Buffs and Debuffs settings turn "others" on or off and set
+-- its size: in "larger", yours keep the full size and the rest shrink to SMALL.
+local GROUP_FILTERS = {
+	buffs = { yours = "HELPFUL|RAID", others = "HELPFUL|!RAID" },
+	debuffs = { yours = "HARMFUL|RAID", others = "HARMFUL|!RAID" },
+}
+local SMALL = 0.75
+-- A group that lets nothing through. Both, in case either means "no limit" to the container.
+local NOTHING = { includeSpellIDs = {} }
 
 -- Masque groups, one for buffs and one for debuffs, set up at login once every addon has loaded.
 local masqueGroups = {}
 -- Every icon by kind ("buffs" or "debuffs"), test and real, for Masque and restyling.
 local records = { buffs = {}, debuffs = {} }
 local styleWaiting = false
+-- Every member's auras that have Blizzard's containers, for the filter settings.
+local withContainers = {}
+
+-- Filters -----------------------------------------------------------------------------------------------
+
+local function GetFilter(kind)
+	return kind == "buffs" and ns.db.buffFilter or ns.db.debuffFilter
+end
+
+local function ShowsOthers(kind)
+	local filter = GetFilter(kind)
+	return filter == "all" or filter == "larger"
+end
+
+local function FullSize(kind)
+	return kind == "debuffs" and Layout.debuffSize or Layout.buffSize
+end
+
+-- An icon's size: the full size, or smaller for "others" while yours are shown larger.
+local function GetIconSize(kind, group)
+	local size = FullSize(kind)
+	if group == "others" and GetFilter(kind) == "larger" then
+		size = math.floor(size * SMALL + 0.5)
+	end
+	return size
+end
 
 -- Sizes and caps ---------------------------------------------------------------------------------------
 
@@ -48,7 +80,7 @@ end
 -- Enough test icons for the longest bar the Width setting allows.
 local function GetIconsNeeded()
 	local spec = Layout.health
-	local longest = spec.tip + (ns.WidthRange.max - 1) * (spec.fillOuter - spec.fillInner)
+	local longest = spec.tip + (ns.WidthRange.max * ns.WIDTH_BASE - 1) * (spec.fillOuter - spec.fillInner)
 	return BuffsPerRow(longest) * Layout.buffRows
 end
 
@@ -91,8 +123,8 @@ local function IsMasqueSkinned(kind)
 end
 
 -- The pieces of one icon. Blizzard fills in the icon, count, swipe and debuff type border on real ones.
-local function CreateParts(button, kind)
-	local parts = { button = button, kind = kind }
+local function CreateParts(button, kind, group)
+	local parts = { button = button, kind = kind, group = group }
 	parts.border = button:CreateTexture(nil, "BACKGROUND", nil, -8)
 	parts.border:SetAllPoints()
 	parts.border:SetColorTexture(0, 0, 0, 1)
@@ -117,10 +149,19 @@ local function CreateParts(button, kind)
 	return parts
 end
 
--- DibsUI's look: a thin black border, with the icon's baked-in border cropped off. Under a Masque skin,
--- Masque draws the icon, border and count instead.
+-- DibsUI's look: a thin black border, with the icon's baked-in border cropped off, and the debuff type
+-- as a colored square round the icon. Under a Masque skin, Masque draws the icon, border and count, and
+-- shapes the debuff type border to the skin.
 local function ApplyOwnSkin(parts)
 	parts.border:Show()
+	if parts.dispel then
+		-- Masque swaps in its skin's border texture; put the plain square back.
+		parts.dispel:SetColorTexture(1, 1, 1, 1)
+		parts.dispel:SetTexCoord(0, 1, 0, 1)
+		parts.dispel:SetDrawLayer("BACKGROUND", -7)
+		parts.dispel:ClearAllPoints()
+		parts.dispel:SetAllPoints(parts.button)
+	end
 	-- Masque moves the icon down a layer when its skin is turned off, which would put it under the border.
 	parts.icon:SetDrawLayer("ARTWORK", 0)
 	parts.icon:ClearAllPoints()
@@ -141,7 +182,7 @@ local function TellMasqueSize(parts, reskin)
 end
 
 local function StyleParts(parts)
-	local size = parts.kind == "debuffs" and Layout.debuffSize or Layout.buffSize
+	local size = GetIconSize(parts.kind, parts.group)
 	parts.button:SetSize(size, size)
 	parts.size = size
 	TellMasqueSize(parts, false)
@@ -153,11 +194,8 @@ local function StyleParts(parts)
 	end
 	parts.cooldown:ClearAllPoints()
 	parts.cooldown:SetAllPoints(parts.icon)
-	-- Blizzard shows and colors the debuff type border itself. Under a skin it's tucked behind the icon.
-	if parts.dispel then
-		parts.dispel:ClearAllPoints()
-		parts.dispel:SetAllPoints(skinned and parts.icon or parts.button)
-	end
+	-- Blizzard shows and colors the debuff type border itself (keeping whatever texture it has), so under a
+	-- skin Masque's border takes the debuff's color.
 	local font = ns.GetFont()
 	local countSize = math.max(math.floor(size * 0.45), 12)
 	if not parts.count:SetFont(font, countSize, "OUTLINE") then
@@ -165,11 +203,13 @@ local function StyleParts(parts)
 	end
 end
 
--- The swipe and count stay DibsUI-Party's: Masque skins the icon and border.
+-- The swipe and count stay DibsUI-Party's: Masque skins the icon and border. A debuff's type border is
+-- Masque's "Border" region, which Masque shapes to the skin but doesn't color.
 local function AddToMasque(parts)
 	local group = masqueGroups[parts.kind]
 	if group then
-		group:AddButton(parts.button, { Icon = parts.icon, Count = parts.count, Cooldown = parts.cooldown, Duration = false },
+		group:AddButton(parts.button, { Icon = parts.icon, Count = parts.count, Cooldown = parts.cooldown, Duration = false,
+			Border = parts.dispel or false },
 			parts.kind == "debuffs" and "Debuff" or "Buff")
 		TellMasqueSize(parts, true)
 	end
@@ -240,34 +280,66 @@ local function ShowTestIcon(parts, aura)
 	button:Show()
 end
 
-local function PlaceTestIcons(auras)
-	local perRow, step = ns.GetBuffsPerRow(), Layout.buffSize + Layout.buffSpacing
-	for i, parts in ipairs(auras.testBuffs) do
-		local column, row = (i - 1) % perRow, math.floor((i - 1) / perRow)
-		parts.button:ClearAllPoints()
-		parts.button:SetPoint("TOPLEFT", auras.buffClip, "TOPLEFT", CLIP_MARGIN + column * step, -CLIP_MARGIN - row * step)
+-- Left to right, wrapping like Blizzard's flow layout, each icon at its own size.
+local function FlowIcons(list, clip, rowLength, spacing)
+	local x, y, rowHeight = 0, 0, 0
+	for _, parts in ipairs(list) do
+		if parts.button:IsShown() then
+			local size = parts.size
+			if x > 0 and x + size > rowLength + 0.5 then
+				x, y, rowHeight = 0, y + rowHeight + spacing, 0
+			end
+			parts.button:ClearAllPoints()
+			parts.button:SetPoint("TOPLEFT", clip, "TOPLEFT", CLIP_MARGIN + x, -CLIP_MARGIN - y)
+			x = x + size + spacing
+			rowHeight = math.max(rowHeight, size)
+		end
 	end
-	local debuffStep = Layout.debuffSize + Layout.debuffSpacing
-	for i, parts in ipairs(auras.testDebuffs) do
-		parts.button:ClearAllPoints()
-		parts.button:SetPoint("TOPLEFT", auras.debuffClip, "TOPLEFT", CLIP_MARGIN + (i - 1) * debuffStep, -CLIP_MARGIN)
+end
+
+local function PlaceTestIcons(auras)
+	FlowIcons(auras.testBuffs, auras.buffClip, Span(ns.GetBuffsPerRow(), Layout.buffSize, Layout.buffSpacing), Layout.buffSpacing)
+	FlowIcons(auras.testDebuffs, auras.debuffClip, Span(Layout.debuffMax, Layout.debuffSize, Layout.debuffSpacing),
+		Layout.debuffSpacing)
+end
+
+-- The samples the filter lets through, yours first, as the real containers order them. isYours says
+-- whether a sample is a buff you can cast or a debuff you can remove (TestMode.lua).
+local function FilterSamples(kind, samples)
+	local shown = {}
+	for _, group in ipairs({ "yours", "others" }) do
+		if group == "yours" or ShowsOthers(kind) then
+			for _, aura in ipairs(samples or {}) do
+				if (ns.IsTestAuraYours(kind, aura) and "yours" or "others") == group then
+					shown[#shown + 1] = { aura = aura, group = group }
+				end
+			end
+		end
+	end
+	return shown
+end
+
+local function ShowTestKind(icons, kind, samples)
+	local shown = FilterSamples(kind, samples)
+	for i, parts in ipairs(icons) do
+		local entry = shown[i]
+		parts.group = entry and entry.group or "yours"
+		StyleParts(parts)
+		ShowTestIcon(parts, entry and entry.aura)
 	end
 end
 
 function ns.ShowTestAuras(auras, buffs, debuffs)
-	for i, parts in ipairs(auras.testBuffs) do
-		ShowTestIcon(parts, buffs and i <= ns.GetMaxBuffs() and buffs[i])
-	end
-	for i, parts in ipairs(auras.testDebuffs) do
-		ShowTestIcon(parts, debuffs and debuffs[i])
-	end
+	ShowTestKind(auras.testBuffs, "buffs", buffs)
+	ShowTestKind(auras.testDebuffs, "debuffs", debuffs)
+	PlaceTestIcons(auras)
 end
 
 -- Real units: Blizzard's containers ----------------------------------------------------------------------
 
-local function InitContainerButton(button, kind)
+local function InitContainerButton(button, kind, group)
 	local ok, err = pcall(function()
-		local parts = CreateParts(button, kind)
+		local parts = CreateParts(button, kind, group)
 		button:SetIcon(parts.icon)
 		button:SetApplicationCount(parts.count)
 		button:SetDurationCooldown(parts.cooldown)
@@ -308,43 +380,65 @@ local function GroupLayout(size, spacing, layoutIndex)
 	}
 end
 
-local function CreateContainers(auras, unit)
+local function GetMaxCount(kind)
+	return kind == "buffs" and ns.GetMaxBuffs() or Layout.debuffMax
+end
+
+local function GetSpacing(kind)
+	return kind == "debuffs" and Layout.debuffSpacing or Layout.buffSpacing
+end
+
+-- The filter setting, on one container: "others" on or off, and at which size.
+local function ConfigureGroups(container, kind)
+	local shows = ShowsOthers(kind)
+	container:SetAuraGroupCandidateFilters("others", (not shows) and NOTHING or nil)
+	container:SetAuraGroupMaxFrameCount("yours", GetMaxCount(kind))
+	container:SetAuraGroupMaxFrameCount("others", shows and GetMaxCount(kind) or 0)
+	container:SetAuraGroupLayout("others", GroupLayout(GetIconSize(kind, "others"), GetSpacing(kind), 2))
+end
+
+local function CreateContainer(clip, unit, kind)
 	local default = AuraContainerSortMethod and AuraContainerSortMethod.Default or 0
 	local unitFrameOrder = AuraContainerSortMethod and AuraContainerSortMethod.UnitFrameDebuff or 2
 	local normal = AuraContainerSortDirection and AuraContainerSortDirection.Normal or 0
-
-	local buffs = NewContainer(auras.buffClip, unit)
-	if buffs then
-		buffs:AddAuraGroup("mine", BUFF_FILTER, {
-			sortMethod = default,
+	local container = NewContainer(clip, unit)
+	if not container then
+		return nil
+	end
+	for index, group in ipairs({ "yours", "others" }) do
+		container:AddAuraGroup(group, GROUP_FILTERS[kind][group], {
+			sortMethod = (kind == "debuffs" and group == "others") and unitFrameOrder or default,
 			sortDirection = normal,
-			maxFrameCount = ns.GetMaxBuffs(),
-			layout = GroupLayout(Layout.buffSize, Layout.buffSpacing, 1),
-			initializeFrame = function(button) InitContainerButton(button, "buffs") end,
+			maxFrameCount = GetMaxCount(kind),
+			layout = GroupLayout(GetIconSize(kind, group), GetSpacing(kind), index),
+			initializeFrame = function(button) InitContainerButton(button, kind, group) end,
 		})
 	end
-	auras.buffContainer = buffs
+	ConfigureGroups(container, kind)
+	return container
+end
 
+local function CreateContainers(auras, unit)
+	auras.buffContainer = CreateContainer(auras.buffClip, unit, "buffs")
 	-- Each debuff group can fill the row on its own. Past four in all, they wrap out of the clip.
-	local debuffs = NewContainer(auras.debuffClip, unit)
-	if debuffs then
-		debuffs:AddAuraGroup("dispellable", DISPELLABLE_FILTER, {
-			sortMethod = default,
-			sortDirection = normal,
-			maxFrameCount = Layout.debuffMax,
-			layout = GroupLayout(Layout.debuffSize, Layout.debuffSpacing, 1),
-			initializeFrame = function(button) InitContainerButton(button, "debuffs") end,
-		})
-		debuffs:AddAuraGroup("others", OTHER_DEBUFF_FILTER, {
-			sortMethod = unitFrameOrder,
-			sortDirection = normal,
-			maxFrameCount = Layout.debuffMax,
-			layout = GroupLayout(Layout.debuffSize, Layout.debuffSpacing, 2),
-			initializeFrame = function(button) InitContainerButton(button, "debuffs") end,
-		})
-		debuffs:SetFlowLayoutMaximumLineSize(Span(Layout.debuffMax, Layout.debuffSize, Layout.debuffSpacing) + 0.5)
+	auras.debuffContainer = CreateContainer(auras.debuffClip, unit, "debuffs")
+	if auras.debuffContainer then
+		auras.debuffContainer:SetFlowLayoutMaximumLineSize(Span(Layout.debuffMax, Layout.debuffSize, Layout.debuffSpacing) + 0.5)
 	end
-	auras.debuffContainer = debuffs
+	withContainers[#withContainers + 1] = auras
+end
+
+-- After the Buffs or Debuffs setting changes, or a profile switch. Out of combat only, like the caps.
+function ns.ApplyAuraFilters()
+	for _, auras in ipairs(withContainers) do
+		if auras.buffContainer then
+			ConfigureGroups(auras.buffContainer, "buffs")
+		end
+		if auras.debuffContainer then
+			ConfigureGroups(auras.debuffContainer, "debuffs")
+		end
+	end
+	ns.RestyleAuras()
 end
 
 -- Blizzard's containers are made at login, as DibsUI makes its own, once Blizzard_AuraContainer can load.
@@ -409,7 +503,7 @@ function ns.PlaceAuras(auras, hasPet)
 
 	if auras.buffContainer then
 		auras.buffContainer:SetFlowLayoutMaximumLineSize(rowLength + 0.5)
-		auras.buffContainer:SetAuraGroupMaxFrameCount("mine", perRow * Layout.buffRows)
+		ConfigureGroups(auras.buffContainer, "buffs")
 	end
 	if not auras.unit then
 		PlaceTestIcons(auras)

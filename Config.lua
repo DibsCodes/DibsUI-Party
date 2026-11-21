@@ -28,6 +28,11 @@ function ns.SetClassIcons(on)
 	ns.RefreshMembers()
 end
 
+function ns.SetShowSurnames(on)
+	ns.db.showSurnames = on
+	ns.RefreshMembers()
+end
+
 function ns.SetHealthMouseover(on)
 	ns.db.healthMouseover = on
 	ns.RefreshMembers()
@@ -91,6 +96,25 @@ function ns.ListenForThemeRequests()
 	end)
 end
 
+-- The filters change Blizzard's containers, which waits for combat to end like the other aura caps.
+function ns.SetBuffFilter(filter)
+	if InCombatLockdown() then
+		return
+	end
+	ns.db.buffFilter = filter
+	ns.ApplyAuraFilters()
+	ns.UpdateTestFrames()
+end
+
+function ns.SetDebuffFilter(filter)
+	if InCombatLockdown() then
+		return
+	end
+	ns.db.debuffFilter = filter
+	ns.ApplyAuraFilters()
+	ns.UpdateTestFrames()
+end
+
 function ns.SetDebuffsShown(shown)
 	ns.db.showDebuffs = shown
 	ns.RequestLayout()
@@ -108,6 +132,7 @@ function ns.BuildPartyPage(content)
 	local test = framesCard:Add(W.CreateToggleRow(framesCard, "Show test frames", ns.SetTestMode))
 	local player = framesCard:Add(W.CreateToggleRow(framesCard, "Show player in party", ns.SetShowPlayer))
 	local classIcons = framesCard:Add(W.CreateToggleRow(framesCard, "Class icon portraits", ns.SetClassIcons))
+	local surnames = framesCard:Add(W.CreateToggleRow(framesCard, "Show last names", ns.SetShowSurnames))
 	local layoutRow = framesCard:Add(W.CreateDropdownRow(framesCard, "Layout"), 4)
 	local scale = framesCard:Add(W.CreateSliderRow(framesCard, "Scale", ns.ScaleRange,
 		function(value) return string.format("%.2f", value) end,
@@ -143,9 +168,32 @@ function ns.BuildPartyPage(content)
 
 	local aurasCard = W.CreateCard(content, "Buffs & debuffs")
 	local buffs = aurasCard:Add(W.CreateToggleRow(aurasCard, "Show buffs", ns.SetBuffsShown))
-	local debuffs = aurasCard:Add(W.CreateToggleRow(aurasCard, "Show debuffs", ns.SetDebuffsShown))
+	local buffFilterRow = aurasCard:Add(W.CreateDropdownRow(aurasCard, "Buffs"))
+	local buffHint = aurasCard:Add(W.CreateHint(aurasCard, ""), 2)
+	local debuffs = aurasCard:Add(W.CreateToggleRow(aurasCard, "Show debuffs", ns.SetDebuffsShown), 8)
+	local debuffFilterRow = aurasCard:Add(W.CreateDropdownRow(aurasCard, "Debuffs"))
+	local debuffHint = aurasCard:Add(W.CreateHint(aurasCard, ""), 2)
 	aurasCard:Add(W.CreateHint(aurasCard,
-		"Buffs: the ones you cast, under each frame, up to two rows. Debuffs: all of them, dispellable ones first, up to four beside each frame."), 6)
+		"Buffs sit under each frame, up to two rows. Debuffs sit beside it, up to four."), 8)
+
+	local function SyncFilters()
+		buffFilterRow.dropdown:GenerateMenu()
+		debuffFilterRow.dropdown:GenerateMenu()
+		buffHint:SetText(ns.BuffFiltersByKey[ns.db.buffFilter].description)
+		debuffHint:SetText(ns.DebuffFiltersByKey[ns.db.debuffFilter].description)
+	end
+	W.SetUpChoiceMenu(buffFilterRow.dropdown, ns.BuffFilters,
+		function() return ns.db.buffFilter end,
+		function(key)
+			ns.SetBuffFilter(key)
+			SyncFilters()
+		end)
+	W.SetUpChoiceMenu(debuffFilterRow.dropdown, ns.DebuffFilters,
+		function() return ns.db.debuffFilter end,
+		function(key)
+			ns.SetDebuffFilter(key)
+			SyncFilters()
+		end)
 
 	local options = {}
 
@@ -154,17 +202,19 @@ function ns.BuildPartyPage(content)
 		test.toggle:SetChecked(ns.IsTestModeOn())
 		player.toggle:SetChecked(ns.db.showPlayer)
 		classIcons.toggle:SetChecked(ns.db.classIcons)
+		surnames.toggle:SetChecked(ns.db.showSurnames)
 		layoutRow.dropdown:GenerateMenu()
 		scale:Sync()
 		width:Sync()
 		mouseover.toggle:SetChecked(ns.db.healthMouseover)
 		buffs.toggle:SetChecked(ns.db.showBuffs)
 		debuffs.toggle:SetChecked(ns.db.showDebuffs)
+		SyncFilters()
 	end
 
 	-- Anything that moves the secure click areas waits for combat to end.
 	function options.SetCombatLocked(locked)
-		for _, control in ipairs({ test, player, layoutRow, scale, width, buffs, debuffs }) do
+		for _, control in ipairs({ test, player, layoutRow, scale, width, buffs, debuffs, buffFilterRow, debuffFilterRow }) do
 			control:SetEnabled(not locked)
 		end
 	end

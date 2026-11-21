@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4
+
+- New Buffs setting: all buffs, all buffs with yours larger, or only buffs you can cast (the default). "Yours" means buffs from spells you know, whoever cast them
+- New Debuffs setting: all debuffs (the default), all with the ones you can remove larger, or only the ones you can remove
+- Masque now skins the debuff borders too, and they keep their dispel-type colour
+- New Show last names switch on the Party Frames page. It used to follow DibsUI's Last names setting, and starts out matching it
+- Width now runs from 0.5 to 1.3, and the default 1.0 is wider than before so "First Last" fits. If you had changed Width, it is converted so your bars keep their length
+
 ## 0.1.3
 
 - New Theme setting on the Party Frames page: Default or Bronze, the same themes as DibsUI. Each profile keeps its own theme

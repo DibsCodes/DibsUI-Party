@@ -28,6 +28,28 @@ local DEBUFFS = {
 	rend = { name = "Rend", icon = ICONS .. "Ability_Gouge", duration = 21, remaining = 12 },
 }
 
+-- For the Buffs and Debuffs settings: the class whose spell each sample buff is, and the debuff types each
+-- class can remove. Test frames count a sample as yours by your own class, as the real filter would.
+local BUFF_CLASS = {
+	[BUFFS.fortitude] = "PRIEST", [BUFFS.renew] = "PRIEST", [BUFFS.shield] = "PRIEST", [BUFFS.shadowProt] = "PRIEST",
+	[BUFFS.rejuv] = "DRUID", [BUFFS.motw] = "DRUID", [BUFFS.intellect] = "MAGE", [BUFFS.might] = "PALADIN",
+}
+local REMOVES = {
+	PRIEST = { Magic = true, Disease = true },
+	PALADIN = { Magic = true, Poison = true, Disease = true },
+	DRUID = { Curse = true, Poison = true },
+	MAGE = { Curse = true },
+	SHAMAN = { Poison = true, Disease = true },
+}
+
+function ns.IsTestAuraYours(kind, aura)
+	local _, class = UnitClass("player")
+	if kind == "buffs" then
+		return BUFF_CLASS[aura] == class
+	end
+	return aura.dispel ~= nil and REMOVES[class] ~= nil and REMOVES[class][aura.dispel] == true
+end
+
 local PORTRAITS = "Interface\\CharacterFrame\\TemporaryPortrait-"
 
 local SAMPLES = {

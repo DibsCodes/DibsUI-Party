@@ -88,14 +88,41 @@ released in v0.1.3-beta (d6d8ff7): Party Frames > Theme (Default / Bronze), prof
 and sized `orbQuad * rimScale` (`ns.AddRim`). Popup and `"ThemeRequested"` listener in Config.lua, mirror of
 DibsUI's (see DibsUI's matrix). Bronze files in `Media/Themes/Bronze/`. Sim-checked with DibsUI. The `Group.lua` player-visibility fix (`[@party1,exists]`) went out in the same release.
 
+## Aura filters, Masque borders, own last names (2026-11-19, released in v0.1.4-beta)
+
+User asks (2026-11-18): Masque should colour/shape the debuff borders (their round skin looked wrong with our
+square block); buff and debuff filters; then a party-only "Show last names" switch.
+- **Masque:** the debuff dispel texture is passed as the button's `Border` region. Masque's Border for aura
+  types is `NoColor`, so the skin sets texture and shape and Blizzard's dispel vertex colour tints it. Without
+  Masque (or with the group disabled) `ApplyOwnSkin` restores the thin square border.
+- **Filters** (Settings.lua `ns.BuffFilters` / `ns.DebuffFilters`, keys `buffFilter` default `castable`,
+  `debuffFilter` default `all`): All / All, yours larger / Only yours. "Yours" = `HELPFUL|RAID` (buffs from
+  spells you know, any caster; user's choice) and `HARMFUL|RAID` (debuffs you can remove). Each container
+  has groups `yours` and `others` (`|!RAID`); "only" hides others with candidate filter `NOTHING` and max
+  count 0; "larger" draws others at 75% (`SMALL`). Changes wait for combat to end. `ns.ApplyAuraFilters()`.
+  Test icons follow the player's class (TestMode.lua `BUFF_CLASS`, `REMOVES`, `ns.IsTestAuraYours`).
+- **Last names:** profile key `showSurnames` (Party frames card), no longer read from DibsUI. A profile without
+  it copies DibsUI's `showSurnames` once (`SeedSurnames` in CleanSettings). Still dropped when "First Last"
+  won't fit: at (old) width 1.00 and 1.25 the test names don't fit, at 1.50 they do. **User's answer: make the
+  old 1.5 the new 1.0.** `ns.WIDTH_BASE = 1.5`: `GetBarGrowth` uses `width * WIDTH_BASE`; range now 0.5–1.3
+  (old 0.75–1.95). `ConvertWidth` in CleanSettings converts saved widths once (`widthBase` key): old width /
+  1.5, rounded to 0.05, except the old default 1 becomes the new default 1. Clears `wideDefault` from a
+  short-lived build that made 1.5 the default instead.
+- Sim (2026-11-18/19, Night Elf Druid): castable-only shows only Mark of the Wild; larger modes 100%/75%;
+  removable-only shows Poison and Curse; Masque Blizzard Classic tints its own border, no square; seeding
+  carried DibsUI's `true`; switch toggles live. 0 errors. Screenshots were in the session scratchpad only.
+- Game checks still needed: real `HELPFUL|RAID` / `!RAID` on party members, hiding others with max count 0,
+  the user's round Masque skin. The buff default narrows nothing for most players but now includes same-class
+  buffs from others. Smaller debuffs sit top-aligned in the row.
+
 ## Resume checkpoint
 
 - Updated: 2026-11-16, Claude
 - Repo: `devResources/DibsUI-Party`, branch `main`. v0.1.1-beta released 2026-11-16 (CurseForge slug `dibsui-party-frames`, ID 1810230), with DibsUI-Options v0.2.1-beta and DibsUI v0.3.2-beta. Releases go through `devResources/publish-suite.sh`
 - DEC-016 (2026-11-15): DibsUI-Options replaced the plan for a `DibsUI_API` hook in DibsUI. DibsUI-Party is a module of it
   (key `DibsUI-Party`, one tab "Party Frames"), with its settings in the shared profiles; its own window,
-  Widgets.lua, `DibsUIPartyDB` and AddOns page are gone. `Look.lua` reads DibsUI's profile table (masterFont,
-  showSurnames) and refreshes on DibsUI-Options'
+  Widgets.lua, `DibsUIPartyDB` and AddOns page are gone. `Look.lua` reads DibsUI's profile table (masterFont;
+  showSurnames too until 2026-11-19, now the party's own setting) and refreshes on DibsUI-Options'
   `"SettingsChanged", "DibsUI"` callback (API 2), fired by DibsUI 0.3.1
 - 2026-11-16 user changes: only font and last names shared (no opacity or prediction); range fade 100%/30%; `/dui party`
   (module `slash`, DibsUI-Options) replaces `/dup`; `CompactRaidFrameManager` hidden outside raids via hook on

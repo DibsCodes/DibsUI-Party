@@ -1,13 +1,12 @@
 local _, ns = ...
 
--- With DibsUI installed, the party frames follow its master font and last names, read from DibsUI's
--- table in the same profile. Alone, they use DibsUI's font and no last names. DibsUI says when either
--- changes (DibsUI-Options' "SettingsChanged"), and a profile switch re-reads them. Heal prediction and
+-- With DibsUI installed, the party frames follow its master font, read from DibsUI's table in the same
+-- profile. Alone, they use DibsUI's bundled font. Last names are the party frames' own setting
+-- (showSurnames). DibsUI says when its font changes (DibsUI-Options' "SettingsChanged"), and a profile switch re-reads them. Heal prediction and
 -- opacity are the party frames' own: prediction always shows, and members fade only when out of range.
 
 local look = {
 	font = nil, -- nil for the bundled font
-	surnames = false,
 }
 
 local function ReadDibsUI()
@@ -21,7 +20,6 @@ end
 local function ReadLook()
 	local dibs = ReadDibsUI()
 	look.font = dibs and type(dibs.masterFont) == "string" and dibs.masterFont or nil
-	look.surnames = dibs ~= nil and dibs.showSurnames == true
 end
 
 function ns.GetFont()
@@ -29,7 +27,7 @@ function ns.GetFont()
 end
 
 function ns.ShowSurnames()
-	return look.surnames
+	return ns.db.showSurnames
 end
 
 function ns.ShowHealPrediction()

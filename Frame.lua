@@ -79,9 +79,9 @@ local function LayoutArtSlices(slices, origin, spec, growth)
 	end
 end
 
--- How much longer the Width setting makes a bar, in frame units. Negative means shorter.
+-- How much longer the Width setting makes a bar than DibsUI's, in frame units. Negative means shorter.
 function ns.GetBarGrowth(spec)
-	return (ns.db.width - 1) * (spec.fillOuter - spec.fillInner)
+	return (ns.db.width * ns.WIDTH_BASE - 1) * (spec.fillOuter - spec.fillInner)
 end
 
 -- Where a bar's tip reaches from the orb centre, with the Width setting.

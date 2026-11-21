@@ -39,7 +39,7 @@ function ns.CreateSurnameText(parent, nameText)
 	return surname
 end
 
--- The name centred in its box, or "First Last" when DibsUI's Last names setting is on. Both come straight
+-- The name centred in its box, or "First Last" when Show last names is on. Both come straight
 -- from UnitName. Centring the pair means measuring it, which can't be done while the text is secret,
 -- so then only the first name shows. Party frames are narrow, so unlike DibsUI the last name is left
 -- out when the pair won't fit, rather than cutting the first name short.

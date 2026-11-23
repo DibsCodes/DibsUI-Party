@@ -1,10 +1,11 @@
 ## Interface: 16001
 ## Title: DibsUI-Party
 ## Author: Dibs
-## Version: 0.1.4
+## Version: 0.1.5
 ## Notes: Party frames for WoW Forever, made to match DibsUI.
 ## Dependencies: DibsUI-Options
 ## OptionalDeps: DibsUI, Masque
+## IconTexture: Interface\AddOns\DibsUI-Party\Media\AddonIcon
 ## X-Curse-Project-ID: 1810230
 
 Core.lua

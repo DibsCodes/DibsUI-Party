@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- DibsUI-Party now shows the DibsUI logo next to its name in the AddOns list, the same as DibsUI and DibsUI-Options
+
 ## 0.1.4
 
 - New Buffs setting: all buffs, all buffs with yours larger, or only buffs you can cast (the default). "Yours" means buffs from spells you know, whoever cast them

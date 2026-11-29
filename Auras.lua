@@ -388,10 +388,20 @@ local function GetSpacing(kind)
 	return kind == "debuffs" and Layout.debuffSpacing or Layout.buffSpacing
 end
 
+-- What a group lets through: the auras on DibsUI-Options' Hidden Auras tab are left out (an older
+-- Options has no tab, so nothing is).
+local function GetCandidateFilters(kind)
+	local options = DibsUIOptions
+	local hidden = options.GetHiddenAuraIDs and options:GetHiddenAuraIDs(kind)
+	return hidden and next(hidden) ~= nil and { excludeSpellIDs = hidden } or nil
+end
+
 -- The filter setting, on one container: "others" on or off, and at which size.
 local function ConfigureGroups(container, kind)
 	local shows = ShowsOthers(kind)
-	container:SetAuraGroupCandidateFilters("others", (not shows) and NOTHING or nil)
+	local filters = GetCandidateFilters(kind)
+	container:SetAuraGroupCandidateFilters("yours", filters)
+	container:SetAuraGroupCandidateFilters("others", (not shows) and NOTHING or filters)
 	container:SetAuraGroupMaxFrameCount("yours", GetMaxCount(kind))
 	container:SetAuraGroupMaxFrameCount("others", shows and GetMaxCount(kind) or 0)
 	container:SetAuraGroupLayout("others", GroupLayout(GetIconSize(kind, "others"), GetSpacing(kind), 2))
@@ -428,7 +438,8 @@ local function CreateContainers(auras, unit)
 	withContainers[#withContainers + 1] = auras
 end
 
--- After the Buffs or Debuffs setting changes, or a profile switch. Out of combat only, like the caps.
+-- After the Buffs or Debuffs setting changes, the Hidden Auras lists change, or a profile switch. Out
+-- of combat only, like the caps.
 function ns.ApplyAuraFilters()
 	for _, auras in ipairs(withContainers) do
 		if auras.buffContainer then
@@ -544,3 +555,24 @@ events:SetScript("OnEvent", function(_, event)
 		ns.RestyleAuras()
 	end
 end)
+
+-- The Hidden Auras lists changed in DibsUI-Options. A change in combat waits for it to end.
+local hiddenAurasPending = false
+local hiddenAuraEvents = CreateFrame("Frame")
+hiddenAuraEvents:SetScript("OnEvent", function(self)
+	self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+	hiddenAurasPending = false
+	ns.ApplyAuraFilters()
+end)
+if DibsUIOptions.GetHiddenAuraIDs then
+	DibsUIOptions:RegisterCallback("HiddenAurasChanged", function()
+		if InCombatLockdown() then
+			if not hiddenAurasPending then
+				hiddenAurasPending = true
+				hiddenAuraEvents:RegisterEvent("PLAYER_REGEN_ENABLED")
+			end
+		else
+			ns.ApplyAuraFilters()
+		end
+	end)
+end

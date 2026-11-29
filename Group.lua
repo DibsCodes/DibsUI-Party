@@ -211,12 +211,80 @@ local function OnUnitEvent(member, event)
 	end
 end
 
+-- Unit tooltips -----------------------------------------------------------------------------------
+
+-- Hovering a click area shows its unit's tooltip, as Blizzard's unit frames do. The Party Frames tab's
+-- "Hide tooltip in combat" switch keeps it hidden in combat. While the tooltip is ours, GameTooltip calls
+-- the owner's UpdateTooltip every so often, which keeps it current (a new target, combat starting).
+local hoveredButton
+
+local function HideOwnTooltip(button)
+	button.UpdateTooltip = nil
+	if GameTooltip:GetOwner() == button then
+		GameTooltip:Hide()
+	end
+end
+
+local function ShowUnitTooltip(button)
+	local unit = button:GetAttribute("unit")
+	if not unit or not UnitExists(unit) or (ns.db.hideTooltipInCombat and InCombatLockdown()) then
+		HideOwnTooltip(button)
+		return
+	end
+	GameTooltip_SetDefaultAnchor(GameTooltip, button)
+	if GameTooltip:SetUnit(unit) then
+		button.UpdateTooltip = ShowUnitTooltip
+	else
+		button.UpdateTooltip = nil
+	end
+end
+
+local function OnTooltipEnter(button)
+	hoveredButton = button
+	ShowUnitTooltip(button)
+end
+
+local function OnTooltipLeave(button)
+	if hoveredButton == button then
+		hoveredButton = nil
+	end
+	button.UpdateTooltip = nil
+	if GameTooltip:GetOwner() == button then
+		GameTooltip:FadeOut()
+	end
+end
+
+-- Combat lockdown only starts after PLAYER_REGEN_DISABLED, so the tooltip goes here rather than waiting
+-- for its next update. When combat ends it comes back if the mouse is still on the frame.
+local tooltipEvents = CreateFrame("Frame")
+tooltipEvents:RegisterEvent("PLAYER_REGEN_DISABLED")
+tooltipEvents:RegisterEvent("PLAYER_REGEN_ENABLED")
+tooltipEvents:SetScript("OnEvent", function(_, event)
+	local button = hoveredButton
+	if not button or not ns.db then
+		return
+	end
+	if event == "PLAYER_REGEN_DISABLED" then
+		if ns.db.hideTooltipInCombat then
+			HideOwnTooltip(button)
+		end
+	elseif button:IsVisible() and button:IsMouseOver() then
+		ShowUnitTooltip(button)
+	end
+end)
+
+local function AddUnitTooltip(button)
+	button:HookScript("OnEnter", OnTooltipEnter)
+	button:HookScript("OnLeave", OnTooltipLeave)
+end
+
 local function CreateMember(index, unit, petUnit)
 	local button = CreateFrame("Button", "DibsUIParty" .. index, group, "SecureUnitButtonTemplate")
 	button:RegisterForClicks("AnyUp")
 	button:SetAttribute("unit", unit)
 	button:SetAttribute("*type1", "target")
 	button:SetAttribute("*type2", "togglemenu")
+	AddUnitTooltip(button)
 
 	local origin = CreateFrame("Frame", nil, button)
 	origin:SetSize(1, 1)
@@ -233,6 +301,7 @@ local function CreateMember(index, unit, petUnit)
 	petButton:SetAttribute("unit", petUnit)
 	petButton:SetAttribute("*type1", "target")
 	petButton:SetAttribute("*type2", "togglemenu")
+	AddUnitTooltip(petButton)
 	member.petRoot = petButton
 	member.pet = ns.CreatePetVisual(petButton, origin)
 	ns.SizeMember(member)

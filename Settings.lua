@@ -52,6 +52,7 @@ local DEFAULTS = {
 	classIcons = false,
 	showSurnames = false, -- first time, copied from DibsUI's Last names (SeedSurnames)
 	healthMouseover = false,
+	hideTooltipInCombat = false, -- hovering a frame shows its unit's tooltip, except in combat with this on
 	layout = "down",
 	scale = 1,
 	width = 1, -- the health and pet bars' length; times WIDTH_BASE, a multiple of DibsUI's

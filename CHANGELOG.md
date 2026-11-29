@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6
+
+- New: hover a party member or pet to see their tooltip. Turn on Hide tooltip in combat on the Party Frames page to keep it out of the way in fights
+- New: buffs and debuffs you list on the new Hidden Auras tab are hidden on the party frames. Needs DibsUI-Options 0.2.5
+
 ## 0.1.5
 
 - DibsUI-Party now shows the DibsUI logo next to its name in the AddOns list, the same as DibsUI and DibsUI-Options

@@ -33,6 +33,11 @@ function ns.SetShowSurnames(on)
 	ns.RefreshMembers()
 end
 
+-- Tooltips are only read on hover, so this works in combat too.
+function ns.SetHideTooltipInCombat(on)
+	ns.db.hideTooltipInCombat = on
+end
+
 function ns.SetHealthMouseover(on)
 	ns.db.healthMouseover = on
 	ns.RefreshMembers()
@@ -133,6 +138,7 @@ function ns.BuildPartyPage(content)
 	local player = framesCard:Add(W.CreateToggleRow(framesCard, "Show player in party", ns.SetShowPlayer))
 	local classIcons = framesCard:Add(W.CreateToggleRow(framesCard, "Class icon portraits", ns.SetClassIcons))
 	local surnames = framesCard:Add(W.CreateToggleRow(framesCard, "Show last names", ns.SetShowSurnames))
+	local tooltip = framesCard:Add(W.CreateToggleRow(framesCard, "Hide tooltip in combat", ns.SetHideTooltipInCombat))
 	local layoutRow = framesCard:Add(W.CreateDropdownRow(framesCard, "Layout"), 4)
 	local scale = framesCard:Add(W.CreateSliderRow(framesCard, "Scale", ns.ScaleRange,
 		function(value) return string.format("%.2f", value) end,
@@ -203,6 +209,7 @@ function ns.BuildPartyPage(content)
 		player.toggle:SetChecked(ns.db.showPlayer)
 		classIcons.toggle:SetChecked(ns.db.classIcons)
 		surnames.toggle:SetChecked(ns.db.showSurnames)
+		tooltip.toggle:SetChecked(ns.db.hideTooltipInCombat)
 		layoutRow.dropdown:GenerateMenu()
 		scale:Sync()
 		width:Sync()

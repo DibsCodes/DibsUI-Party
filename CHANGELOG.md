@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7
+
+- New theme: Gunmetal, the same as DibsUI's. The Default look in dark grey and dark bronze, with black behind the bars and orb. Pick it under Party Frames > Theme
+
 ## 0.1.6
 
 - New: hover a party member or pet to see their tooltip. Turn on Hide tooltip in combat on the Party Frames page to keep it out of the way in fights

@@ -15,6 +15,9 @@ ns.Themes = {
 	{ key = "default", label = "Default", description = "Brushed silver and gold." },
 	{ key = "bronze", label = "Bronze", description = "Rough cast bronze with a carved eagle.", folder = "Bronze",
 		textures = { OrbFrame = true, BarHealthFrame = true, BarPowerFrame = true }, rimScale = 1.25 },
+	{ key = "gunmetal", label = "Gunmetal", description = "Default's shapes in dark grey and dark bronze, on black.", folder = "Gunmetal",
+		textures = { OrbFrame = true, BarHealthFrame = true, BarPowerFrame = true,
+			OrbBack = true, BarHealthBack = true, BarPowerBack = true } },
 }
 ns.ThemesByKey = {}
 local themeable = {} -- every texture name some theme replaces

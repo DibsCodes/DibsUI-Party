@@ -115,6 +115,15 @@ square block); buff and debuff filters; then a party-only "Show last names" swit
   the user's round Masque skin. The buff default narrows nothing for most players but now includes same-class
   buffs from others. Smaller debuffs sit top-aligned in the row.
 
+## Gunmetal theme (2026-12-06, released in v0.1.7-beta)
+
+Third theme, mirroring DibsUI's: Default's art recoloured to dark grey, dark bronze and black by
+`DibsUI/art/recolor_theme.py` (see DibsUI's matrix). Party's Default textures are byte-identical to DibsUI's, so
+the six files it uses (`OrbFrame`, `OrbBack`, `BarHealthFrame`/`Back`, `BarPowerFrame`/`Back`) are copied from
+DibsUI's `Media/Themes/Gunmetal/`. `ns.Themes` key `gunmetal` (must match DibsUI's). Starting theme stays Default.
+Sim-checked with DibsUI (headless): test frames in Gunmetal, the match popup from DibsUI switches Party, kept
+after /reload, 0 errors.
+
 ## Resume checkpoint
 
 - Updated: 2026-11-16, Claude

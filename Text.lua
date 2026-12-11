@@ -31,6 +31,30 @@ local SURNAME_SCALE = 0.8
 local SURNAME_COLOR = { 0.88, 0.87, 0.82 }
 local NAME_GAP = 4
 
+-- A unit's raid marker, just left of its name and centred with it. Its index is secret to addons, so it only goes
+-- into the client's own formatting, as an inline texture, and only its type says whether there is one. A plain
+-- name isn't measured, so the marker is written into its text; in a row it's a text of its own beside the name.
+local MARKER_SCALE = 1.1 -- of the name's text size
+local MARKER_GAP = 4
+local MARKER_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%d:%d:%d|t"
+local MARKER_AND_NAME = MARKER_ICON .. " %s"
+
+local function CreateMarker(parent, text)
+	local marker = parent:CreateFontString(nil, "OVERLAY")
+	marker:SetFontObject(GameFontNormal)
+	marker:SetPoint("RIGHT", text, "LEFT", -MARKER_GAP, 0)
+	marker:Hide()
+	return marker
+end
+
+local function HasMarker(text)
+	return type(text.markerIndex) ~= "nil"
+end
+
+function ns.CreateNameMarker(parent, nameText)
+	nameText.marker = CreateMarker(parent, nameText)
+end
+
 function ns.CreateSurnameText(parent, nameText)
 	local surname = ns.CreateText(parent, math.floor(nameText.size * SURNAME_SCALE + 0.5))
 	surname:SetTextColor(SURNAME_COLOR[1], SURNAME_COLOR[2], SURNAME_COLOR[3])
@@ -55,9 +79,13 @@ local function FreshWidth(fontString, value)
 	return fontString:GetUnboundedStringWidth()
 end
 
-function ns.ShowName(text, name, surname)
+-- marker comes straight from GetRaidTargetIndex.
+function ns.ShowName(text, name, surname, marker)
 	local box = text.box
-	text.firstName, text.lastName = name, surname
+	text.firstName, text.lastName, text.markerIndex = name, surname, marker
+	local hasMarker = HasMarker(text)
+	local markerSize = math.floor(text.size * MARKER_SCALE + 0.5)
+	local markerWidth = hasMarker and markerSize + MARKER_GAP or 0
 	rowNames[text] = true
 	text.remeasure = nil
 	text:ClearAllPoints()
@@ -74,22 +102,30 @@ function ns.ShowName(text, name, surname)
 			text.remeasure = true
 		else
 			text.measured = { nameWidth, surnameWidth }
-			local total = nameWidth + NAME_GAP + surnameWidth
+			local total = markerWidth + nameWidth + NAME_GAP + surnameWidth
 			if boxWidth > 0 and total > boxWidth then
 				useRow = false
 			else
 				-- The name sizes itself, so a width measured wrong can only put the pair off centre.
 				text:SetWidth(0)
-				text:SetPoint("BOTTOMLEFT", box, "BOTTOM", -total / 2, 0)
+				text:SetPoint("BOTTOMLEFT", box, "BOTTOM", markerWidth - total / 2, 0)
+				if hasMarker then
+					text.marker:SetFormattedText(MARKER_ICON, marker, markerSize, markerSize)
+				end
 			end
 		end
 	end
 	if not useRow then
 		text:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT")
 		text:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT")
-		text:SetText(name)
+		if hasMarker then
+			text:SetFormattedText(MARKER_AND_NAME, marker, markerSize, markerSize, name)
+		else
+			text:SetText(name)
+		end
 	end
 	text.surname:SetShown(useRow)
+	text.marker:SetShown(useRow and hasMarker)
 	text.usesSurname = useRow
 	if useRow or text.remeasure then
 		ns.SettleName(text)
@@ -128,7 +164,7 @@ settleWatcher:SetScript("OnUpdate", function(self)
 			if text.remeasure or (text.usesSurname and text.measured and MeasureChanged(text)) then
 				-- Laying it out again doesn't restart its few seconds.
 				local untilThen = text.settleUntil
-				ns.ShowName(text, text.firstName, text.lastName)
+				ns.ShowName(text, text.firstName, text.lastName, text.markerIndex)
 				text.settleUntil = untilThen
 			end
 		end

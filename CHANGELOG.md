@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8
+
+- New: a party member's raid marker shows just left of their name, centred with it
+- Fixed: raid markers never showed on the party frames. They used to sit above the orb and now sit by the name, the same as on DibsUI's frames
+
 ## 0.1.7
 
 - New theme: Gunmetal, the same as DibsUI's. The Default look in dark grey and dark bronze, with black behind the bars and orb. Pick it under Party Frames > Theme

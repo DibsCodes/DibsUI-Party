@@ -287,8 +287,7 @@ local function CreateOrb(v, parent, origin, level)
 	v.indicators = CreateLayer(orb, level + 4)
 end
 
--- Indicators: leader crown and role at the left of the rim, raid marker on top, ready check over the
--- portrait. Sizes are in frame units.
+-- Indicators: leader crown and role at the left of the rim, ready check over the portrait. Sizes are in frame units.
 local function CreateIndicators(v)
 	local layer = v.indicators
 
@@ -303,18 +302,12 @@ local function CreateIndicators(v)
 	role:SetPoint("CENTER", v.orb, "CENTER", -50, -50)
 	role:Hide()
 
-	local marker = layer:CreateTexture(nil, "OVERLAY")
-	marker:SetSize(52, 52)
-	marker:SetPoint("CENTER", v.orb, "CENTER", 0, 66)
-	marker:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-	marker:Hide()
-
 	local ready = layer:CreateTexture(nil, "OVERLAY", nil, 2)
 	ready:SetSize(76, 76)
 	ready:SetPoint("CENTER", v.orb, "CENTER")
 	ready:Hide()
 
-	v.leader, v.role, v.marker, v.ready = leader, role, marker, ready
+	v.leader, v.role, v.ready = leader, role, ready
 end
 
 local ROLE_ATLAS = {
@@ -322,13 +315,6 @@ local ROLE_ATLAS = {
 	HEALER = "roleicon-tiny-healer",
 	DAMAGER = "roleicon-tiny-dps",
 }
-
--- The raid marker sheet is a 4 by 4 grid; markers 1 to 8 are its top two rows.
-local function ShowMarker(texture, index)
-	local column, row = (index - 1) % 4, math.floor((index - 1) / 4)
-	texture:SetTexCoord(column / 4, (column + 1) / 4, row / 4, (row + 1) / 4)
-	texture:Show()
-end
 
 local READY_TEXTURES = {
 	ready = READY_CHECK_READY_TEXTURE or "Interface\\RaidFrame\\ReadyCheck-Ready",
@@ -368,6 +354,7 @@ function ns.CreateVisual(parent, origin, hoverOwner)
 	name:SetJustifyH("CENTER")
 	name.box = box
 	name.surname = ns.CreateSurnameText(overlay, name)
+	ns.CreateNameMarker(overlay, name)
 	v.name = name
 
 	v.healthText = ns.CreateHealthText(overlay, v.health.body)
@@ -513,7 +500,8 @@ local function ShowLevel(v, unit)
 end
 
 function ns.UpdateIdentity(v, unit)
-	ns.ShowName(v.name, UnitName(unit))
+	local firstName, surname = UnitName(unit)
+	ns.ShowName(v.name, firstName, surname, GetRaidTargetIndex(unit))
 	ShowLevel(v, unit)
 	local _, classFile = UnitClass(unit)
 	ShowPortrait(v, unit, classFile)
@@ -527,12 +515,6 @@ function ns.UpdateIndicators(v, unit)
 		v.role:SetAtlas(atlas)
 	end
 	v.role:SetShown(atlas ~= nil)
-	local index = GetRaidTargetIndex(unit)
-	if index and not issecretvalue(index) then
-		ShowMarker(v.marker, index)
-	else
-		v.marker:Hide()
-	end
 end
 
 function ns.UpdateReadyCheck(v, unit, finished)
@@ -602,7 +584,7 @@ function ns.ShowTestVisual(v, data)
 	v.testRing:SetSwipeColor(r, g, b, 1)
 	v.testRing:SetCooldown(GetTime() - (data.status and 0 or data.power) * held, held)
 
-	ns.ShowName(v.name, data.name, data.surname)
+	ns.ShowName(v.name, data.name, data.surname, data.marker)
 	if data.unit then
 		ShowLevel(v, data.unit)
 	else
@@ -618,11 +600,6 @@ function ns.ShowTestVisual(v, data)
 		v.role:SetAtlas(atlas)
 	end
 	v.role:SetShown(atlas ~= nil)
-	if data.marker then
-		ShowMarker(v.marker, data.marker)
-	else
-		v.marker:Hide()
-	end
 	local ready = data.ready and READY_TEXTURES[data.ready]
 	if ready then
 		v.ready:SetTexture(ready)

@@ -55,7 +55,7 @@ local PORTRAITS = "Interface\\CharacterFrame\\TemporaryPortrait-"
 local SAMPLES = {
 	{
 		name = "Gorvak", surname = "Ironhide", level = 60, class = "WARRIOR", health = 0.82, maxHealth = 18400, power = 0.45, powerToken = "RAGE",
-		absorb = 0.08, leader = true, role = "TANK", portrait = PORTRAITS .. "Male-Orc",
+		absorb = 0.08, leader = true, role = "TANK", marker = 1, portrait = PORTRAITS .. "Male-Orc",
 		buffs = { BUFFS.fortitude, BUFFS.shield, BUFFS.renew, BUFFS.motw },
 		debuffs = { DEBUFFS.rend, DEBUFFS.agony },
 	},
